@@ -138,7 +138,11 @@ Android Head Unit: Should Offer Wireless Projection
     Should Contain    ${log}    Received WiFi credentials from manager
 
 Start AARE On The Phone
+    [Documentation]    AARE from its start. One that still projects from an earlier run (devices kept from one
+    ...    run to the next, a head unit it trusts already) is stopped first: what it says from here on is this
+    ...    run's, and it says that it projects only when it starts to.
     On The Phone
+    ADB Shell    am force-stop ${AARE PACKAGE}
     ADB Shell    logcat -c
     ADB Shell    input keyevent KEYCODE_WAKEUP
     ADB Shell    wm dismiss-keyguard

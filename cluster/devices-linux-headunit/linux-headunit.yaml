@@ -27,8 +27,8 @@
 #
 # The lease template that joins the two is ../templates/phone-and-linux-head-unit.yaml.
 #
-# It needs the exporter image to have jumpstarter-driver-qemu with `serial_ports`, jumpstarter-driver-bluetooth
-# with `guest_listens`, and jumpstarter-driver-wifi with `external`.
+# It needs the exporter image to have jumpstarter-driver-qemu with `serial_ports` and with `hmi`,
+# jumpstarter-driver-bluetooth with `guest_listens`, and jumpstarter-driver-wifi with `external`.
 # The two classes are the lab's own `cf-phone` and `qemu-x86-64`, with the exporter image that has the drivers
 # these devices need (../../images/exporter-linux-headunit), so that the lab's other devices stay as they are.
 # The head unit's class asks the scheduler for less memory than the lab's QEMU class does: the lab is one node.
@@ -126,6 +126,8 @@ spec:
                 - vm:
                     cpus: 4
                     memory_mb: 4096
+            # (its screen and touch, for the viewer of a lease)
+            hmi: {}
         - name: android
           type: jumpstarter_driver_adb.driver.AdbDevice
           config:
@@ -190,6 +192,9 @@ spec:
               hwsim: { hostport: 7310, guestport: 7310 }
             serial_ports:
               bluetooth: { listen: 127.0.0.1:7301 }
+            # (the machine's display, keyboard and pointer, for the viewer of a lease: needs a QEMU driver
+            # that has the HMI too)
+            hmi: {}
         # What the suite types on the head unit goes through `qemu.console`, the guest's serial console
         # (`--variable "HEAD UNIT SHELL:console"`). SSH needs an `ssh` driver (jumpstarter_driver_ssh SSHWrapper)
         # whose `tcp` child is `qemu.ssh`, and a driver of an ExporterSet cannot have children yet: with an

@@ -22,7 +22,8 @@ Library           jumpstarter_robot.Driver    qemu.flasher    client=jumpstarter
 # qcow2, or `oci://…`. A device is made anew for each lease, with an empty disk. Empty: the disk is left as it is.
 ${HEAD UNIT IMAGE}                  ${EMPTY}
 # How the head unit is talked to: `ssh` (the exporter's `ssh` driver) or `console` (QEMU's serial console).
-${HEAD UNIT SHELL}                  ssh
+# `auto`: over SSH where the head unit's exporter has an `ssh` driver, on the console where it has none.
+${HEAD UNIT SHELL}                  auto
 ${HEAD UNIT SSH}                    ssh
 ${HEAD UNIT CONSOLE}                qemu.console
 # Who logs in on the console, and the prompt that follows. (Over SSH the driver has the user and its key.)
@@ -32,6 +33,11 @@ ${HEAD UNIT PROMPT}                 hu@headunit:~$
 # Where LIVI keeps its settings, its log and what it is doing now.
 ${LIVI HOME}                        /home/hu/.config/LIVI
 ${LIVI SERVICE}                     livi-kiosk
+# The size of the head unit's screen. A QEMU display says it would like 1280x800 and has 1024x768 marked as its
+# own, which LIVI takes when it is told nothing: the phone's 1280x720 picture is then drawn smaller than it is.
+${HEAD UNIT DISPLAY}                1280x800
+# Where AARE's owner keeps settings for one car or another (AARE's external files folder, on the phone).
+${AARE VEHICLES DIR}                /sdcard/Android/data/net.prototux.aare/files
 # The simulated Wi-Fi radio LIVI's access point is on.
 ${HEAD UNIT WIFI INTERFACE}         wlan0
 
@@ -71,11 +77,21 @@ Head Unit Shell Over console
 
 Open The Linux Head Unit
     [Documentation]    Waits until Linux has booted and answers, over SSH or on its console.
+    IF    "${HEAD UNIT SHELL}" == "auto"    Choose The Head Unit's Shell
     IF    "${HEAD UNIT SHELL}" == "console"
         Open Console    ${HEAD UNIT CONSOLE}    alias=headunit    prompt=${HEAD UNIT PROMPT}    session=headunit
         Wait Until Keyword Succeeds    5 min    10s    Log In On The Head Unit's Console
     END
     Wait Until Keyword Succeeds    5 min    10s    Head Unit Shell    true
+
+Choose The Head Unit's Shell
+    [Documentation]    SSH where the exporter has the driver for it. Without one nothing is ever answered there,
+    ...    however long the head unit is given to boot: the console it is.
+    ${status}    ${said}=    Run Keyword And Ignore Error    Execute Over SSH    true    path=${HEAD UNIT SSH}
+    ...    session=headunit
+    ${shell}=    Set Variable If    "is not present" in $said    console    ssh
+    Log    The head unit is talked to over ${shell}    console=True
+    Set Suite Variable    ${HEAD UNIT SHELL}    ${shell}
 
 Log In On The Head Unit's Console
     [Documentation]    A console says nothing until it is spoken to: a head unit that booted a while ago printed
@@ -100,7 +116,11 @@ Lease The Phone And The Linux Head Unit
     Role Should Be Bound    phone
     Role Should Be Bound    headunit
     Phone Power On
-    IF    "${HEAD UNIT IMAGE}"    Linux Head Unit Disk Flash    ${HEAD UNIT IMAGE}
+    IF    "${HEAD UNIT IMAGE}"
+        # (a lease that was kept from an earlier run has the head unit running: its disk is not written under it)
+        Linux Head Unit Power Off
+        Linux Head Unit Disk Flash    ${HEAD UNIT IMAGE}
+    END
     Linux Head Unit Power On
     Wait Until Forward Is Listening    ${BLUETOOTH FORWARD}    timeout=2 min
     Open ADB And Appium    phone
@@ -165,11 +185,23 @@ Pair The Phone With The Linux Head Unit
 
 Linux Head Unit: Install The Receiver
     [Documentation]    Nothing to install: LIVI is part of the head unit's image. Wireless Android Auto is one
-    ...    of its settings, and is switched on.
+    ...    of its settings, and is switched on. Its screen is given a size the phone's picture fits.
     Head Unit Shell    test -s ${LIVI HOME}/config.json || (sudo systemctl start ${LIVI SERVICE}; sleep 20)
     Head Unit Shell    sudo systemctl stop ${LIVI SERVICE}    expected_rc=None
     Head Unit Shell
-    ...    python3 -c 'import json; p="${LIVI HOME}/config.json"; c=json.load(open(p)); c["wirelessAaEnabled"]=True; c["country"]="US"; json.dump(c, open(p, "w"), indent=2)'
+    ...    python3 -c 'import json; p="${LIVI HOME}/config.json"; c=json.load(open(p)); c["wirelessAaEnabled"]=True; c["country"]="US"; c["displayMode"]["main"]="${HEAD UNIT DISPLAY}"; json.dump(c, open(p, "w"), indent=2)'
+    Tell AARE How LIVI Takes Its Pictures
+
+Tell AARE How LIVI Takes Its Pictures
+    [Documentation]    LIVI answers no picture it is sent (a head unit of protocol 6 need not), and AARE waits for
+    ...    an answer to each before it sends the next: of a car screen that stands still, the head unit is
+    ...    sent one picture and shows none. AARE has a setting for such a head unit, in a file of per-car
+    ...    settings of its owner's (its `docs/vehicles.md`): it sends without waiting.
+    On The Phone
+    ADB Shell    mkdir -p ${AARE VEHICLES DIR}
+    ADB Shell    echo '{"rules": [{"match": {"make": "LIVI"}, "apply": {"dropOverflow": true}}]}' > ${AARE VEHICLES DIR}/vehicles.json
+    # (a file the shell wrote there is its own to read: AARE finds none, and says nothing of it)
+    ADB Shell    chmod 666 ${AARE VEHICLES DIR}/vehicles.json
 
 Linux Head Unit: Switch Wi-Fi On
     Head Unit Shell    sudo rfkill unblock wifi    expected_rc=None
@@ -178,6 +210,9 @@ Linux Head Unit: Start The Receiver
     [Documentation]    Starts LIVI anew, with an empty log: what it says from here on is this run.
     Head Unit Shell    sudo systemctl stop ${LIVI SERVICE}    expected_rc=None
     Head Unit Shell    : > ${LIVI HOME}/log/LIVI.log    expected_rc=None
+    # (LIVI calls the phones it knows as soon as it runs, and a phone that is being called does not pair: on a
+    # lease kept from an earlier run it knows this one, which the suite is about to pair anew)
+    Head Unit Shell    mv -f ${LIVI HOME}/devices.json ${LIVI HOME}/devices.json.before    expected_rc=None
     Head Unit Shell    sudo systemctl start ${LIVI SERVICE}
 
 Linux Head Unit: Should Offer Wireless Projection
@@ -195,6 +230,14 @@ Linux Head Unit: Should Have Drawn A Picture
     ...    being shown.
     ${status}=    Linux Head Unit Receiver Status
     Should Be True    $status["projection"]["streaming"]    The head unit is not showing a phone: ${status}[projection]
+    # (that much LIVI says as soon as a phone is connected. A picture is another matter: its decoder has to
+    # have had one, and pictures have to keep coming)
+    ${log}=    Linux Head Unit Receiver Log
+    Should Contain    ${log}    main video: first frame at the decoder    LIVI has decoded no picture of the phone's
+    ${pictures}=    Head Unit Shell
+    ...    tac ${LIVI HOME}/log/output.log | sed '/gst_video/q' | grep -a 'recv.*-> 0x7a000001:' | grep -a -o 'pushed=[0-9]*' | awk -F= '{ n += $2 } END { print n + 0 }'
+    ...    expected_rc=None
+    Should Be True    int($pictures or 0) >= 10    LIVI's decoder was given ${pictures} picture(s) of the phone's: the phone has stopped sending
 
 Linux Head Unit: Connections
     ${connections}=    Head Unit Shell    ss -tn

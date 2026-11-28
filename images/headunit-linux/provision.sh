@@ -17,7 +17,10 @@ apt-get install -y -q --no-install-recommends \
     pulseaudio-utils pipewire pipewire-pulse wireplumber avahi-daemon avahi-utils \
     libva2 libva-drm2 libva-x11-2 mesa-va-drivers libssh-4 libfontconfig1 libxkbcommon0 fuse3 \
     libseat1 libinput10 libgbm1 libegl1 libgles2 libwayland-client0 libwayland-cursor0 libwayland-egl1 \
-    seatd xdg-user-dirs curl python3 iproute2 sudo
+    seatd xdg-user-dirs curl python3 iproute2 sudo \
+    libxrender1 libxcb-render0 libvulkan1 libgl1 libv4l-0
+# (the last line is not in LIVI's list, and LIVI's own FFmpeg plugin does not load without it: LIVI then has no
+# video decoder at all, says so only as "output codecs h264=-", and shows a phone that projects as nothing)
 apt-get clean
 
 # ---- The person at the head unit ----------------------------------------------------------------------------------
@@ -60,6 +63,8 @@ install -d -o "$USER_NAME" -g "$USER_NAME" "/home/$USER_NAME/LIVI"
 install -m 0755 -o "$USER_NAME" -g "$USER_NAME" "$FILES/LIVI.AppImage" "/home/$USER_NAME/LIVI/LIVI.AppImage"
 printf 'auth      required  pam_permit.so\n@include  common-account\n@include  common-session\n' > /etc/pam.d/livi-kiosk
 install -m 0644 "$FILES/livi-kiosk.service" /etc/systemd/system/livi-kiosk.service
+# LIVI writes its own unit over that one when it first runs: what the head unit adds to it is in a drop-in.
+install -D -m 0644 "$FILES/livi-kiosk.conf" /etc/systemd/system/livi-kiosk.service.d/headunit.conf
 
 systemctl enable seatd.service bluetooth.service headunit-bluetooth.service headunit-wifi-bridge.service \
     livi-kiosk.service

@@ -26,7 +26,9 @@ minutes; emulated, much longer.
 | Wi-Fi | `mac80211_hwsim`, one radio, country `US` | A simulated radio of the kernel's own. Without a country no access point is allowed on 5 GHz |
 | | `wlan0` is `02:51:00:00:00:01` | Every kernel's first simulated radio is `02:00:00:00:00:00`, and so is every Cuttlefish device's access point: two radios with one address must not meet on one air |
 | | `headunit-wifi-bridge.service`: `wmediumd_agent.py --hwsim --listen 0.0.0.0:7310` | The frame bridge of `jumpstarter-driver-wifi`, as the radio's medium. Its port leaves the guest as a forwarded port, and the exporter's `wifi` driver has it |
-| LIVI | `livi-kiosk.service`, as user `hu`, with `LIVI_GST_SWDEC=1` | LIVI's own kiosk unit. A virtual GPU has no video decoder |
+| LIVI | `livi-kiosk.service`, as user `hu` | LIVI's own kiosk unit |
+| | `livi-kiosk.service.d/headunit.conf`: `LIVI_GST_SWDEC=1`, and started again when it leaves | A virtual GPU has no video decoder. A drop-in, because LIVI writes its own unit over the other when it first runs, and then leaves |
+| | `libxrender1 libxcb-render0 libvulkan1 libgl1 libv4l-0` | Not in LIVI's list of packages, and its own FFmpeg plugin does not load without the first three: LIVI then has no decoder (`output codecs h264=-` in its log) and shows a phone that projects as nothing |
 | The user | `hu`, in the groups LIVI needs, with `sudo` | LIVI reaches the radios through a helper it runs with `sudo -n` |
 
 Wireless Android Auto is one of LIVI's settings (`~/.config/LIVI/config.json`, written when LIVI first runs).
@@ -65,12 +67,13 @@ password of `hu`) is applied when a lease first powers it on.
    $ cd workspace/project
    $ robot --outputdir results \
        --variable "HEAD UNIT IMAGE:https://<where the image is>/headunit-linux-amd64.qcow2" \
-       --variable "HEAD UNIT SHELL:console" \
        tests/phone_projection_linux.robot
    ```
 
-   `HEAD UNIT SHELL:console` types on the head unit's serial console. The default, `ssh`, needs an `ssh` driver
-   on the head unit's exporter, which an ExporterSet cannot declare yet (see the manifest).
+   The suite types on the head unit's serial console where its exporter has no `ssh` driver, which an
+   ExporterSet cannot declare yet (see the manifest); `--variable "HEAD UNIT SHELL:console"` or `:ssh` says
+   which, for a suite that should not choose. The image is flashed when it is named: with a lease kept from
+   one run to the next (`lease-devices.sh`), name it once and leave it out afterwards.
 
 To look at the head unit by hand, lease the pair and open a shell: `jmp shell --lease-template
 phone-and-linux-head-unit`, then `j headunit qemu flasher flash <image>`, `j phone cuttlefish power on`,
@@ -80,5 +83,16 @@ phone-and-linux-head-unit`, then `j headunit qemu flasher flash <image>`, `j pho
 
 The image boots in QEMU on an ARM Mac, LIVI draws its screen on the virtual GPU, registers its Android Auto
 service with BlueZ over the serial port, and keeps its access point on the simulated radio; a station on another
-simulated air joined that network through two frame bridges. A phone has not projected to it yet: that is the
-suite's first run in the lab.
+simulated air joined that network through two frame bridges.
+
+In the lab (x86-64, from an Eclipse Che workspace) the whole suite passes, on the console: a
+Cuttlefish phone pairs with the head unit, is told its network over Bluetooth, joins it and projects, with
+sound, and comes back by itself. That needs a Bluetooth driver that answers Write Authenticated Payload Timeout
+itself (its `answers`): Linux sends that command on an encrypted link, and the phone's controller simulator
+stops at it, and the phone with it.
+
+The phone's picture is on the head unit's screen, decoded in software. Two things it took, beside the decoder
+above: LIVI answers no picture it is sent, and AARE waits for an answer to each, so of a car screen that stands
+still LIVI was sent one picture; the suite gives AARE a rule for LIVI (`dropOverflow`, in AARE's own file of
+per-car settings on the phone). And the suite no longer takes LIVI's word that it shows a phone, which it gives
+as soon as one is connected: its decoder has to have been given pictures.

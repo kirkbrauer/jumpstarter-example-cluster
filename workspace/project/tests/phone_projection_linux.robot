@@ -6,12 +6,14 @@ Documentation     A driver's phone shows on the screen of a Linux head unit, wit
 ...               The phone is the same Android phone with AARE. One lease holds both, from the lease template
 ...               `phone-and-linux-head-unit`, and joins their Bluetooth and their Wi-Fi.
 ...
-...               Nothing on the head unit goes through ADB: it is asked and told over SSH, or over its serial
-...               console with `--variable "HEAD UNIT SHELL:console"`.
+...               Nothing on the head unit goes through ADB: it is asked and told over SSH where its exporter has
+...               an `ssh` driver, and on its serial console where it has none (`HEAD UNIT SHELL` says which,
+...               for a suite that should not choose).
 ...
 ...               The head unit's disk is flashed first when the suite is told where its image is
 ...               (`images/headunit-linux`): `robot --outputdir results --variable "HEAD UNIT IMAGE:https://…"
-...               --variable "HEAD UNIT SHELL:console" tests/phone_projection_linux.robot`.
+...               tests/phone_projection_linux.robot`. A lease that is kept from one run to the next
+...               (`lease-devices.sh`) keeps the disk, and needs it only once.
 Resource          ../resources/projection.resource
 Suite Setup       Run Keywords    Lease The Phone And The Linux Head Unit
 ...               AND    Record Bluetooth On The Phone And The Head Unit

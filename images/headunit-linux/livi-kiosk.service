@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 #
 # LIVI on the head unit's screen, as LIVI's own installer starts it on a host without a desktop
-# (its resources/livi-kiosk.service.template), with software video decoding: a virtual GPU has no decoder.
+# (its resources/livi-kiosk.service.template). LIVI writes its own unit over this
+# one when it first runs: what the head unit adds is in livi-kiosk.conf, a drop-in.
 [Unit]
 Description=LIVI kiosk
 After=systemd-user-sessions.service seatd.service headunit-bluetooth.service headunit-wifi-bridge.service
@@ -19,11 +20,7 @@ StandardInput=tty-fail
 StandardOutput=journal
 StandardError=inherit
 Environment=LIVI_KIOSK=1
-Environment=LIVI_GST_SWDEC=1
 ExecStart=/home/hu/LIVI/LIVI.AppImage
-# (on its first start LIVI sets itself up and leaves, without an error: it is started again)
-Restart=always
-RestartSec=3
 
 [Install]
 WantedBy=multi-user.target

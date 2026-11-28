@@ -39,7 +39,7 @@ fetch "https://github.com/f-io/LIVI/releases/download/v$LIVI_VERSION/LIVI-$LIVI_
 # What provision.sh installs.
 mkdir "$WORK/files"
 cp provision.sh headunit-bluetooth-attach headunit-bluetooth.service headunit-wifi-bridge.service \
-    livi-kiosk.service "$WORK/files/"
+    livi-kiosk.service livi-kiosk.conf "$WORK/files/"
 cp "$CACHE/LIVI-$LIVI_VERSION-$livi.AppImage" "$WORK/files/LIVI.AppImage"
 case "$WMEDIUMD_AGENT" in
     http://*|https://*) curl --fail --location --silent --show-error -o "$WORK/files/wmediumd_agent.py" "$WMEDIUMD_AGENT" ;;
@@ -58,7 +58,7 @@ runcmd:
     python3 - <<'PY'
     import urllib.request
     for name in ("provision.sh", "headunit-bluetooth-attach", "headunit-bluetooth.service",
-                 "headunit-wifi-bridge.service", "livi-kiosk.service", "wmediumd_agent.py", "LIVI.AppImage"):
+                 "headunit-wifi-bridge.service", "livi-kiosk.service", "livi-kiosk.conf", "wmediumd_agent.py", "LIVI.AppImage"):
         urllib.request.urlretrieve("http://10.0.2.2:__PORT__/" + name, "/run/headunit-build/" + name)
     PY
   # (to a file, and to the console afterwards: a login prompt that starts on the console hangs up whoever has it)
