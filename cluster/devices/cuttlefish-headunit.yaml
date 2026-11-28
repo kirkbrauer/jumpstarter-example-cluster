@@ -23,11 +23,11 @@ spec:
   parameters:
     default_build: aosp-android-latest-release/aosp_cf_x86_64_auto-userdebug
     fetch_images: true
-    runtime_memory_overhead_mb: 2048
+    runtime_memory_overhead_mb: 1024
     runtime_privileged: true
     service_account_name: cuttlefish-runtime
     vm_cpus: 4
-    vm_memory_mb: 8192
+    vm_memory_mb: 6144
     webrtc_turn: true
   provisioner: cuttlefish.jumpstarter.dev
   reclaimPolicy: Delete
@@ -37,10 +37,10 @@ spec:
       kubernetes.io/arch: amd64
     resources:
       limits:
-        memory: 10Gi
+        memory: 7Gi
       requests:
         cpu: '2'
-        memory: 10Gi
+        memory: 7Gi
 ---
 apiVersion: virtualtarget.jumpstarter.dev/v1alpha1
 kind: ExporterSet
@@ -49,7 +49,7 @@ metadata:
   namespace: jumpstarter-lab
 spec:
   maxReplicas: 1
-  minAvailableReplicas: 1
+  minAvailableReplicas: 0
   minReplicas: 0
   recycleStrategy: ExitAndReplace
   scaleDownCooldown: 5m0s
@@ -69,7 +69,7 @@ spec:
             instances:
             - vm:
                 cpus: 4
-                memory_mb: 8192
+                memory_mb: 6144
         name: cuttlefish
         type: jumpstarter_driver_cuttlefish.driver.Cuttlefish
       - config:

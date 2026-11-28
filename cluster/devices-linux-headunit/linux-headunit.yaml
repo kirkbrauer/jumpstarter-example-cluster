@@ -1,17 +1,19 @@
 # SPDX-License-Identifier: Apache-2.0
 #
-# A virtual Android phone and a Linux head unit in QEMU, for wireless phone projection between an Android
-# device and a Linux one (workspace/project/tests/phone_projection_linux.robot).
+# A Linux head unit in QEMU, for wireless phone projection between an Android device and a Linux one
+# (workspace/project/tests/phone_projection_linux.robot).
 #
-# The phone is an ordinary Cuttlefish phone. Its Pod runs the Bluetooth controller simulator (rootcanal, HCI on
-# 127.0.0.1:7300) and offers it to the lease (`link: controller-port`); its Wi-Fi is the frame bridge beside its
-# simulated medium, as on every Cuttlefish device here.
+# The phone it is leased with is the lab's own (`cf-phone`, ../devices/cuttlefish-phone.yaml). Its Pod runs the
+# Bluetooth controller simulator (rootcanal, HCI on 127.0.0.1:7300), and its `bluetooth` port (`link: bridge`)
+# gives that controller to a device that asks for it; its Wi-Fi is the frame bridge beside its simulated
+# medium, as on every Cuttlefish device here.
 #
 # The head unit has no simulator of its own:
 #
 # - Bluetooth: the guest's HCI is a serial port (`serial_ports`, /dev/hvc0 in the guest, which the image makes
-#   the kernel's hci0 with `btattach -B /dev/hvc0 -P h4`). `link: remote-controller` dials its socket and is the
-#   client of the forward: the guest's BlueZ is one more host of the phone's simulator, on the same air.
+#   the kernel's hci0 with `btattach -B /dev/hvc0 -P h4`). `link: remote-controller` dials its socket, and asks
+#   the phone's port for its controller: the guest's BlueZ is one more host of the phone's simulator, on the
+#   same air.
 # - Wi-Fi: the guest has a `mac80211_hwsim` radio and runs the frame bridge itself (`wmediumd_agent.py --hwsim`);
 #   its frame port is the forwarded port 7310, and the `wifi` driver only has the port (`external`).
 #
@@ -28,45 +30,11 @@
 # The lease template that joins the two is ../templates/phone-and-linux-head-unit.yaml.
 #
 # It needs the exporter image to have jumpstarter-driver-qemu with `serial_ports` and with `hmi`,
-# jumpstarter-driver-bluetooth with `guest_listens`, and jumpstarter-driver-wifi with `external`.
-# The two classes are the lab's own `cf-phone` and `qemu-x86-64`, with the exporter image that has the drivers
-# these devices need (../../images/exporter-linux-headunit), so that the lab's other devices stay as they are.
-# The head unit's class asks the scheduler for less memory than the lab's QEMU class does: the lab is one node.
-# (The phone's cannot: the Cuttlefish provisioner wants the request to cover the guest and its overhead.)
-apiVersion: virtualtarget.jumpstarter.dev/v1alpha1
-kind: VirtualTargetClass
-metadata:
-  name: cf-phone-controller
-  namespace: jumpstarter-lab
-spec:
-  bindingMode: Immediate
-  images:
-    exporter:
-      image: jmp-registry.apps.homelab.cluster.kirkbrauer.com/jumpstarter/exporter-linux-headunit:1
-      imagePullPolicy: Always
-  parameters:
-    default_build: aosp-android-latest-release/aosp_cf_x86_64_only_phone-userdebug
-    fetch_images: true
-    runtime_launcher: true
-    runtime_memory_overhead_mb: 2048
-    runtime_privileged: true
-    service_account_name: cuttlefish-runtime
-    vm_cpus: 4
-    vm_memory_mb: 4096
-    webrtc_turn: true
-  provisioner: cuttlefish.jumpstarter.dev
-  reclaimPolicy: Delete
-  scheduling:
-    nodeSelector:
-      jumpstarter.dev/cuttlefish: "true"
-      kubernetes.io/arch: amd64
-    resources:
-      limits:
-        memory: 6Gi
-      requests:
-        cpu: "1"
-        memory: 6Gi
----
+# jumpstarter-driver-bluetooth with `guest_listens` (and, as the phone's, one whose bridge lends its
+# controller), and jumpstarter-driver-wifi with `external`.
+# The class is the lab's own `qemu-x86-64`, with the exporter image that has those drivers
+# (../../images/exporter-linux-headunit), so that the lab's other QEMU devices stay as they are.
+# It asks the scheduler for less memory than the lab's QEMU class does: the lab is one node.
 apiVersion: virtualtarget.jumpstarter.dev/v1alpha1
 kind: VirtualTargetClass
 metadata:
@@ -76,7 +44,7 @@ spec:
   bindingMode: Immediate
   images:
     exporter:
-      image: jmp-registry.apps.homelab.cluster.kirkbrauer.com/jumpstarter/exporter-linux-headunit:1
+      image: jmp-registry.apps.homelab.cluster.kirkbrauer.com/jumpstarter/exporter-linux-headunit:5
       imagePullPolicy: Always
     runtime:
       image: quay.io/jumpstarter-dev/virtual/qemu-runtime:0.10.0-dev-246-gea8f4f12
@@ -96,63 +64,6 @@ spec:
       requests:
         cpu: "1"
         memory: 2Gi
----
-apiVersion: virtualtarget.jumpstarter.dev/v1alpha1
-kind: ExporterSet
-metadata:
-  name: cf-phone-controller
-  namespace: jumpstarter-lab
-spec:
-  maxReplicas: 1
-  minAvailableReplicas: 0
-  minReplicas: 0
-  recycleStrategy: ExitAndReplace
-  scaleDownCooldown: 10s
-  selector:
-    matchLabels:
-      device: cf-phone-controller
-  template:
-    metadata:
-      labels:
-        device: cf-phone-controller
-        lab: linux-headunit
-    spec:
-      drivers:
-        - name: cuttlefish
-          type: jumpstarter_driver_cuttlefish.driver.Cuttlefish
-          config:
-            env_config:
-              instances:
-                - vm:
-                    cpus: 4
-                    memory_mb: 4096
-            # (its screen and touch, for the viewer of a lease)
-            hmi: {}
-        - name: android
-          type: jumpstarter_driver_adb.driver.AdbDevice
-          config:
-            address: 127.0.0.1:6520
-            appium:
-              capabilities:
-                appium:settings[enableMultiWindows]: true
-              env:
-                ANDROID_HOME: /opt/android-sdk
-              home: /opt/appium-home
-            server_port: 15037
-            transport: tcp
-        - name: bluetooth
-          type: jumpstarter_driver_bluetooth.driver.Bluetooth
-          config:
-            link: controller-port
-            transport: tcp-client:127.0.0.1:7300
-            device:
-              adb: 127.0.0.1:6520
-              adb_path: /opt/android-sdk/platform-tools/adb
-        - name: wifi
-          type: jumpstarter_driver_wifi.driver.WifiMedium
-          config:
-            port: 7310
-  virtualTargetClassName: cf-phone-controller
 ---
 apiVersion: virtualtarget.jumpstarter.dev/v1alpha1
 kind: ExporterSet

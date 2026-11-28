@@ -4,8 +4,8 @@
 # of ../devices-linux-headunit, for workspace/project/tests/phone_projection_linux.robot.
 #
 # - `bluetooth`: the head unit's Bluetooth stack is one more host of the phone's controller simulator. The head
-#   unit's port is `requires` (`link: remote-controller`) and the phone's is `provides` (`link: controller-port`):
-#   the two are on one simulated air, and pair with each other as they are.
+#   unit has no radio (`link: remote-controller`): on the phone's port, which is a bridge's (`link: bridge`),
+#   it asks for the phone's controller. The two are on one simulated air, and pair with each other as they are.
 # - `wifi`: the two simulated Wi-Fi media are on one air. Both ports are `connects`: each end runs its bridge
 #   beside its own medium.
 apiVersion: jumpstarter.dev/v1alpha1
@@ -22,7 +22,7 @@ spec:
     - name: phone
       selector:
         matchLabels:
-          device: cf-phone-controller
+          device: cf-phone
     - name: headunit
       selector:
         matchLabels:
@@ -30,8 +30,8 @@ spec:
   forwards:
     - name: bluetooth
       endpoints:
-        - { member: headunit, port: bluetooth } # requires (link: remote-controller)
-        - { member: phone, port: bluetooth }    # provides (link: controller-port)
+        - { member: headunit, port: bluetooth } # link: remote-controller
+        - { member: phone, port: bluetooth }    # link: bridge
     - name: wifi
       endpoints:
         - { member: phone, port: hwsim }

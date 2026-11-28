@@ -13,6 +13,11 @@
 #
 # `bluetooth` and `wifi` are the device's radios, as ports that a lease's forwards join between two devices: what
 # the Bluetooth suites use. `bluetooth` is also the device's own Bluetooth stack: `j phone bluetooth state`.
+#
+# The phone has the one Bluetooth port whatever it is leased with. A device that has a radio of its own (the
+# Cuttlefish head unit, a real iPad) is at the far end of a bridge. A device that has none (the Linux head unit
+# in QEMU, ../devices-linux-headunit) asks on the same port for the phone's controller simulator, and is one
+# more host of it.
 apiVersion: virtualtarget.jumpstarter.dev/v1alpha1
 kind: VirtualTargetClass
 metadata:
@@ -27,7 +32,8 @@ spec:
   parameters:
     default_build: aosp-android-latest-release/aosp_cf_x86_64_only_phone-userdebug
     fetch_images: true
-    runtime_memory_overhead_mb: 2048
+    runtime_launcher: true
+    runtime_memory_overhead_mb: 1024
     runtime_privileged: true
     service_account_name: cuttlefish-runtime
     vm_cpus: 4
@@ -41,10 +47,10 @@ spec:
       kubernetes.io/arch: amd64
     resources:
       limits:
-        memory: 6Gi
+        memory: 5Gi
       requests:
         cpu: '2'
-        memory: 6Gi
+        memory: 5Gi
 ---
 apiVersion: virtualtarget.jumpstarter.dev/v1alpha1
 kind: ExporterSet
@@ -53,7 +59,7 @@ metadata:
   namespace: jumpstarter-lab
 spec:
   maxReplicas: 1
-  minAvailableReplicas: 1
+  minAvailableReplicas: 0
   minReplicas: 0
   recycleStrategy: ExitAndReplace
   scaleDownCooldown: 5m0s
@@ -74,6 +80,8 @@ spec:
             - vm:
                 cpus: 4
                 memory_mb: 4096
+          # (its screen and touch, for the viewer of a lease)
+          hmi: {}
         name: cuttlefish
         type: jumpstarter_driver_cuttlefish.driver.Cuttlefish
       - config:

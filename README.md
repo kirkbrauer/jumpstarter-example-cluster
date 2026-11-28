@@ -50,8 +50,8 @@ OpenShift and for other clusters. [`argocd/README.md`](argocd/README.md) has wha
 | `cluster/devices/cuttlefish-headunit.yaml` | An Android Automotive head unit | `device=cf-headunit`, `type=head-unit` |
 | `cluster/devices/qemu-linux.yaml` | A Linux machine, up to four at once | `device=qemu-linux`, `type=linux` |
 
-A device is made when it is leased (or kept ready), and made anew after each lease. The phone asks for 6 GiB of
-memory and the head unit for 10 GiB.
+A device is made when it is leased (or kept ready), and made anew after each lease. The phone asks for 5 GiB of
+memory and the head unit for 7 GiB.
 
 Then a client, and a first lease:
 

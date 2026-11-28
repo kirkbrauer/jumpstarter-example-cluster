@@ -1,0 +1,15 @@
+# Profiles for the suites of this folder: other devices for the same tests. Choose one in the editor with
+# "RobotCode: Select Configuration Profiles", or on a command line with `robotcode -p <profile> robot tests/...`.
+# What the workspace sets for every run (where results go, where the libraries are) is in
+# ~/.config/robotcode/robot.toml.
+
+# tests/phone_projection_linux.robot with the head unit of an exporter on a Mac (`mac-headunit`) in place of the
+# lab's own QEMU device. The phone is the lab's.
+[profiles.mac-head-unit]
+description = "The Linux head unit is QEMU on a Mac (lease template phone-and-mac-head-unit)"
+
+[profiles.mac-head-unit.variables]
+"LEASE TEMPLATE" = "phone-and-mac-head-unit"
+# A head unit on a Mac has a new, empty disk in each lease. With no lease kept from an earlier run, name the
+# image for the suite to flash, as the Mac's exporter reaches it:
+# "HEAD UNIT IMAGE" = "http://127.0.0.1:8099/headunit-linux-arm64.qcow2"

@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: Apache-2.0
+#
+# A virtual Android phone in the cluster and a Linux head unit in QEMU on a Mac, leased together, with their
+# radios joined. The head unit is an exporter someone runs on their own machine (`jmp run`), labelled
+# device=mac-headunit, with the drivers of the head unit of ../devices-linux-headunit; the phone is the lab's (../devices).
+# For workspace/project/tests/phone_projection_linux.robot (`--variable "LEASE TEMPLATE:phone-and-mac-head-unit"`).
+#
+# - `bluetooth`: the head unit's Bluetooth stack is one more host of the phone's controller simulator. The head
+#   unit has no radio (`link: remote-controller`): on the phone's port, which is a bridge's (`link: bridge`),
+#   it asks for the phone's controller. The two are on one simulated air, and pair with each other as they are.
+# - `wifi`: the two simulated Wi-Fi media are on one air. Both ports are `connects`: each end runs its bridge
+#   beside its own medium.
+apiVersion: jumpstarter.dev/v1alpha1
+kind: LeaseTemplate
+metadata:
+  name: phone-and-mac-head-unit
+  namespace: jumpstarter-lab
+spec:
+  description: A virtual Android phone and a Linux head unit in QEMU on a Mac, on one Bluetooth and one Wi-Fi air
+  instructions: |
+    The phone is made anew for each lease; the head unit is there while its exporter runs. Power the phone on
+    first: it has the Bluetooth controller simulator that the head unit uses. j phone cuttlefish power on, j headunit qemu power on.
+  members:
+    - name: phone
+      selector:
+        matchLabels:
+          device: cf-phone
+    - name: headunit
+      selector:
+        matchLabels:
+          device: mac-headunit
+  forwards:
+    - name: bluetooth
+      endpoints:
+        - { member: headunit, port: bluetooth } # link: remote-controller
+        - { member: phone, port: bluetooth }    # link: bridge
+    - name: wifi
+      endpoints:
+        - { member: phone, port: hwsim }
+        - { member: headunit, port: hwsim }
+  defaults:
+    duration: 2h
